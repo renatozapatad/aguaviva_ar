@@ -1,0 +1,15 @@
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.venv/
+venv/
+.git/
+.gitignore
+*.db
+*.db-wal
+*.db-shm
+*.docx
+*.xlsx
+test_aguaviva_qa.py
+pytest.ini

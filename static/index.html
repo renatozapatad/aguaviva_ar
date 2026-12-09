@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="es-CL">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0d9488" />
+  <title>Agua Viva AR | Centro de Visitantes Angostura - Colbún S.A.</title>
+  <link rel="manifest" href="/static/manifest.json" />
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-badge">COLBÚN</span>
+      <div>
+        <h1>Agua Viva AR</h1>
+        <small>Centro de Visitantes Angostura · Santa Bárbara</small>
+      </div>
+    </div>
+
+    <div class="status-bar">
+      <span id="net-status" class="pill online">● Wi-Fi Recepción (EST-08)</span>
+      <span class="pill" title="Eventos almacenados localmente en IndexedDB">
+        Outbox IDB: <strong id="outbox-count">0</strong>
+      </span>
+      <nav class="mode-switch" aria-label="Selector de Portal">
+        <button id="btn-mode-visitante" class="mode-btn active" onclick="cambiarVistaPrincipal('visitante')">
+          Visitante (Túnel AR)
+        </button>
+        <button id="btn-mode-admin" class="mode-btn" onclick="cambiarVistaPrincipal('admin')">
+          Personal (RBAC)
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- ===============================================================
+         VISTA 1: EXPERIENCIA VISITANTE OFFLINE-FIRST (V-01 a V-07)
+         =============================================================== -->
+    <section id="vista-visitante">
+      <!-- PASO 1: Consentimiento Informado Ley 21.719 y Enrolamiento Anónimo -->
+      <div id="card-enrolamiento" class="card">
+        <h2>🦊 Bienvenida de Zorro Angostura — Pase Anónimo</h2>
+        <p class="subtitle">
+          Registramos únicamente las estaciones que visitas para mejorar nuestra educación ambiental.
+          <strong>Jamás solicitamos nombre, RUT, GPS ni guardamos fotos o videos de tu cámara</strong>
+          (Leyes N° 19.628, 21.719 y 21.459).
+        </p>
+
+        <form id="form-enrolamiento" onsubmit="enrolarVisitante(event)">
+          <div class="checkbox-row">
+            <input type="checkbox" id="chk-camara" checked />
+            <label for="chk-camara" style="margin:0; font-weight:500;">
+              <strong>Autorizo uso de cámara en tiempo real para Realidad Aumentada (WebAR):</strong>
+              Se procesa solo en memoria volátil sin grabar ni enviar imágenes. (Si desmarcas esta opción, recorrerás el túnel en modo lectura/audioguía).
+            </label>
+          </div>
+
+          <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 0.9rem;">
+            <div class="form-group">
+              <label for="sel-rango">Perfil etario (Estadístico opcional)</label>
+              <select id="sel-rango">
+                <option value="Prefiero no indicar">Prefiero no indicar</option>
+                <option value="Escolar">Delegación Escolar</option>
+                <option value="18-29">18 a 29 años</option>
+                <option value="30-44">30 a 44 años</option>
+                <option value="45-59">45 a 59 años</option>
+                <option value="60+">60 años o más</option>
+              </select>
+            </div>
+
+            <div class="form-group">
+              <label for="inp-grupo">Tamaño del grupo (1 a 60 personas)</label>
+              <input type="number" id="inp-grupo" min="1" max="60" value="1" required />
+            </div>
+          </div>
+
+          <button type="submit" class="btn btn-primary">
+            Generar Pase QR Anónimo y Descargar Paquete Offline (≤ 30 MB)
+          </button>
+          <div id="enrolamiento-msg" class="alert-box hidden"></div>
+        </form>
+      </div>
+
+      <!-- PASO 2: Recorrido en Túnel (EST-01 a EST-07) y Sincronización EST-08 -->
+      <div id="card-recorrido" class="hidden">
+        <div class="card">
+          <div style="display:flex; flex-wrap:wrap; justify-content:space-between; gap:1rem; align-items:center;">
+            <div>
+              <h2>🎫 Pase QR Activo (Vigencia 24h · HMAC-SHA256)</h2>
+              <p class="subtitle" style="margin-bottom:0.35rem;">
+                Token: <code id="pase-token-corto"></code>
+              </p>
+              <p id="modo-visor-label" style="font-size:0.84rem; color:#5eead4;"></p>
+              <p id="paquete-status" style="font-size:0.8rem; color:var(--text-muted); margin-top:0.25rem;">
+                Verificando integridad SHA-256 del paquete offline...
+              </p>
+            </div>
+            <div class="qr-box" id="qr-container" title="Presenta este QR en recepción si deseas ejercer tu derecho ARCO+ de supresión"></div>
+          </div>
+
+          <div style="display:flex; gap:0.65rem; flex-wrap:wrap; margin-top:1rem;">
+            <button class="btn btn-amber" onclick="sincronizarConRecepcion()">
+              🔄 Sincronizar Outbox en Recepción (EST-08)
+            </button>
+            <button class="btn btn-secondary" onclick="solicitarPrecargaPaqueteSW()">
+              📦 Verificar Caché Offline (≤ 30 MB)
+            </button>
+          </div>
+          <div id="sync-feedback" class="alert-box hidden"></div>
+        </div>
+
+        <div class="card">
+          <h2>🌊 Estaciones del Túnel (Operación 100% Offline)</h2>
+          <p class="subtitle">
+            Selecciona una estación o escanea su código QR. Permanecer <strong>≥ 5 segundos</strong> en el visor registra una <strong>Interacción</strong>; menos de 5 segundos registra un <strong>Tránsito</strong> (RF-02).
+          </p>
+          <div id="stations-grid" class="stations-grid"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===============================================================
+         VISTA 2: PANEL ADMINISTRATIVO CON RBAC DENY-BY-DEFAULT (A-01 a A-05)
+         =============================================================== -->
+    <section id="vista-admin" class="hidden">
+      <div id="admin-login-card" class="card" style="max-width:460px; margin: 1rem auto;">
+        <h2>🔐 Acceso Personal Centro de Visitantes</h2>
+        <p class="subtitle">Autenticación PBKDF2-SHA256 con control de acceso por rol (OWASP Top 10).</p>
+
+        <form onsubmit="iniciarSesionAdmin(event)">
+          <div class="form-group">
+            <label for="adm-user">Usuario institucional</label>
+            <input type="text" id="adm-user" placeholder="Ej: admin_angostura" required />
+          </div>
+          <div class="form-group">
+            <label for="adm-pass">Contraseña (mínimo 12 caracteres)</label>
+            <input type="password" id="adm-pass" minlength="12" placeholder="••••••••••••" required />
+          </div>
+          <button type="submit" class="btn btn-primary" style="width:100%">Iniciar Sesión</button>
+          <div id="login-error" class="alert-box error hidden"></div>
+        </form>
+      </div>
+
+      <div id="admin-workspace" class="hidden">
+        <div class="card" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.75rem;">
+          <div>
+            <h2 style="margin:0;">Panel de Gestión Operativa</h2>
+            <span id="admin-role-badge" class="pill online" style="margin-top:0.35rem;"></span>
+          </div>
+          <button class="btn btn-secondary" onclick="cerrarSesionAdmin()">Cerrar Sesión</button>
+        </div>
+
+        <!-- MÓDULO ROL: GUÍA -->
+        <div id="mod-guia" class="card hidden">
+          <h2>🧭 Vista Guía Turístico</h2>
+          <p class="subtitle">
+            Apoyo en recepción (EST-08) para enrolamiento rápido de delegaciones escolares sin capturar datos personales de menores.
+          </p>
+          <button class="btn btn-primary" onclick="cambiarVistaPrincipal('visitante')">
+            Ir a Enrolamiento de Grupo en Recepción
+          </button>
+        </div>
+
+        <!-- MÓDULO ROL: ADMINISTRACIÓN (k-Anonimato k >= 5 + CSV OWASP) -->
+        <div id="mod-administracion" class="card hidden">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.75rem; margin-bottom:0.75rem;">
+            <div>
+              <h2>📊 Analítica de Visitantes (k-Anonimato k ≥ 5)</h2>
+              <p class="subtitle" style="margin:0;">
+                Cumplimiento Ley N° 21.719: toda estación con n &lt; 5 sesiones se agrupa automáticamente en <em>"Otros"</em>.
+              </p>
+            </div>
+            <div style="display:flex; gap:0.5rem;">
+              <button class="btn btn-secondary" onclick="cargarMetricasDashboard()">Actualizar</button>
+              <button class="btn btn-primary" onclick="descargarCSVProtegido()">Exportar CSV Seguro</button>
+            </div>
+          </div>
+
+          <div id="metrics-chart" style="margin-bottom:1.25rem;"></div>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Estación / Segmento</th>
+                  <th>Sesiones Únicas</th>
+                  <th>Tránsitos (&lt; 5s)</th>
+                  <th>Interacciones (≥ 5s)</th>
+                </tr>
+              </thead>
+              <tbody id="metrics-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- MÓDULO ROL: COORDINACIÓN (Carga .glb con Factory Method Magic Bytes) -->
+        <div id="mod-coordinacion" class="card hidden">
+          <h2>🎨 Gestión de Modelos 3D WebAR (.glb)</h2>
+          <p class="subtitle">
+            Validación binaria estricta OWASP: solo archivos glTF 2.0 (magic bytes <code>b"glTF"</code>) con peso ≤ 25 MB.
+          </p>
+          <form onsubmit="subirArchivoGLB(event)">
+            <div class="form-group">
+              <label for="glb-estacion">Estación destino</label>
+              <select id="glb-estacion">
+                <option value="EST-01">EST-01 · Túnel de Agua</option>
+                <option value="EST-02">EST-02 · Ecosistema y Fauna</option>
+                <option value="EST-03">EST-03 · Turismo Parque Angostura</option>
+                <option value="EST-04">EST-04 · Historia Local</option>
+                <option value="EST-05">EST-05 · Central Colbún</option>
+                <option value="EST-07">EST-07 · Medio Ambiente y Cuenca</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="glb-file">Archivo binario 3D (.glb, máx. 25 MB)</label>
+              <input type="file" id="glb-file" accept=".glb,model/gltf-binary" required />
+            </div>
+            <button type="submit" class="btn btn-primary">Validar y Publicar Modelo 3D</button>
+            <div id="glb-upload-msg" class="alert-box hidden"></div>
+          </form>
+        </div>
+
+        <!-- MÓDULO ROL: TI (Supresión ARCO+ ON DELETE CASCADE + Auditoría) -->
+        <div id="mod-ti" class="card hidden">
+          <h2>🛡️ Gobernanza TI, Privacidad ARCO+ y Auditoría</h2>
+          <p class="subtitle">
+            Ejecuta el derecho de supresión (Ley N° 21.719) eliminando en cascada la sesión y todos sus eventos asociados al pase QR.
+          </p>
+
+          <form onsubmit="ejecutarSupresionARCO(event)" style="margin-bottom:1.5rem;">
+            <div class="form-group">
+              <label for="arco-token">Pase QR del visitante (pase_token)</label>
+              <input type="text" id="arco-token" placeholder="uuid|fecha_expiracion|firma_hmac_sha256" required />
+            </div>
+            <div class="form-group">
+              <label for="arco-motivo">Motivo de supresión</label>
+              <input type="text" id="arco-motivo" value="Solicitud titular en recepción (Ley 21.719)" required />
+            </div>
+            <button type="submit" class="btn btn-danger">Ejecutar Supresión en Cascada (ARCO+)</button>
+            <div id="arco-msg" class="alert-box hidden"></div>
+          </form>
+
+          <h3>Bitácora de Auditoría de Seguridad</h3>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Fecha UTC</th>
+                  <th>Actor</th>
+                  <th>Acción</th>
+                  <th>Detalle</th>
+                </tr>
+              </thead>
+              <tbody id="audit-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- MODAL VISOR WEBAR (<model-viewer> + TEMPORIZADOR RF-02) -->
+  <div id="ar-modal-backdrop" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="ar-modal">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:0.5rem;">
+        <h3 id="ar-modal-title" style="color:#5eead4;">Estación AR</h3>
+        <button class="btn btn-secondary" onclick="cerrarEstacionAR()">Cerrar Visor</button>
+      </div>
+
+      <div class="ar-stage">
+        <video id="ar-camera-video" class="ar-camera-feed hidden" autoplay playsinline muted></video>
+        <model-viewer id="ar-model-viewer" class="hidden" camera-controls auto-rotate ar alt="Modelo 3D Fauna Angostura"></model-viewer>
+        <div class="ar-fallback-3d">
+          <div id="ar-creature-icon" class="ar-creature-icon">🦦</div>
+          <h4 id="ar-especie-nombre" style="margin-top:0.5rem; color:#ffffff;"></h4>
+          <p id="ar-especie-relato" style="font-size:0.85rem; color:#cbd5e1; max-width:440px; margin:0.35rem auto 0;"></p>
+        </div>
+      </div>
+
+      <div class="timer-banner">
+        <span>Tiempo en visor: <strong id="ar-seconds">0s</strong></span>
+        <span>Clasificación RF-02: <strong id="ar-tipo-badge">TRÁNSITO (&lt; 5s)</strong></span>
+      </div>
+
+      <p style="font-size:0.78rem; color:var(--text-muted);">
+        Privacidad activa: La cámara opera solo en memoria volátil sin captura ni almacenamiento de imágenes.
+      </p>
+    </div>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

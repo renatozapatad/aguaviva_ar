@@ -1,0 +1,20 @@
+{
+  "name": "Agua Viva AR - Centro de Visitantes Angostura",
+  "short_name": "Agua Viva AR",
+  "description": "Plataforma WebAR Offline-First para el Túnel del Centro de Visitantes Angostura (Colbún S.A.)",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#07111d",
+  "theme_color": "#0d9488",
+  "lang": "es-CL",
+  "icons": [
+    {
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 128 128'%3E%3Crect width='128' height='128' rx='24' fill='%230d9488'/%3E%3Ccircle cx='64' cy='54' r='26' fill='%23f0fdfa'/%3E%3Cpath d='M32 98c8-16 56-16 64 0' stroke='%23f0fdfa' stroke-width='10' stroke-linecap='round' fill='none'/%3E%3C/svg%3E",
+      "sizes": "128x128",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

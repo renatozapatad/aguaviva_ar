@@ -1,0 +1,12 @@
+services:
+  - type: web
+    name: aguaviva-ar-angostura
+    runtime: docker
+    plan: free
+    region: oregon
+    healthCheckPath: /api/v1/health
+    envVars:
+      - key: AGUAVIVA_HMAC_KEY
+        generateValue: true
+      - key: AGUAVIVA_DB_PATH
+        value: /app/data/aguaviva_mvp.db
