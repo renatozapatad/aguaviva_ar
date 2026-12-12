@@ -1,5 +1,5 @@
-const CACHE_SHELL = 'aguaviva-shell-v1.0.0';
-const CACHE_PAQUETE = 'aguaviva-paquete-ar-v1.0.0';
+const CACHE_SHELL = 'aguaviva-shell-v1.0.1';
+const CACHE_PAQUETE = 'aguaviva-paquete-ar-v1.0.1';
 const LIMITE_PAQUETE_BYTES = 31457280; // 30 MB estrictos (RNF-01)
 
 const CORE_ASSETS = [
@@ -7,6 +7,7 @@ const CORE_ASSETS = [
   '/static/index.html',
   '/static/styles.css',
   '/static/app.js',
+  '/static/model-viewer.min.js',
   '/static/manifest.json'
 ];
 
@@ -37,27 +38,53 @@ async function calcularSha256Hex(arrayBuffer) {
 }
 
 async function precargarPaqueteOffline(clientPort) {
+  const cachePaquete = await caches.open(CACHE_PAQUETE);
+
   try {
-    const resp = await fetch('/api/v1/paquete/vigente', { cache: 'no-store' });
-    if (!resp.ok) throw new Error('No se pudo obtener el manifiesto del paquete.');
-    const paquete = await resp.json();
+    let paquete = null;
+    let desdeCacheLocal = false;
 
-    if (paquete.tamano_total_bytes > LIMITE_PAQUETE_BYTES) {
-      throw new Error(`El paquete excede el límite de 30 MB (${paquete.tamano_total_bytes} bytes).`);
+    try {
+      const resp = await fetch('/api/v1/paquete/vigente', { cache: 'no-store' });
+      if (!resp.ok) throw new Error('No se pudo obtener el manifiesto del paquete.');
+      paquete = await resp.json();
+
+      if (paquete.tamano_total_bytes > LIMITE_PAQUETE_BYTES) {
+        throw new Error(`El paquete excede el límite de 30 MB (${paquete.tamano_total_bytes} bytes).`);
+      }
+
+      await cachePaquete.put('/api/v1/paquete/vigente', new Response(JSON.stringify(paquete), {
+        headers: { 'Content-Type': 'application/json' }
+      }));
+    } catch (netErr) {
+      // Si estamos en modo avión / túnel sin red, leer el manifiesto ya guardado en caché
+      const cachedManifest = await cachePaquete.match('/api/v1/paquete/vigente');
+      if (!cachedManifest) {
+        throw new Error('Sin conexión y aún no se ha descargado el paquete offline.');
+      }
+      paquete = await cachedManifest.json();
+      desdeCacheLocal = true;
     }
-
-    const cachePaquete = await caches.open(CACHE_PAQUETE);
-    await cachePaquete.put('/api/v1/paquete/vigente', new Response(JSON.stringify(paquete), {
-      headers: { 'Content-Type': 'application/json' }
-    }));
 
     let descargados = 0;
     const disponibles = paquete.estaciones.filter((e) => e.modelo_disponible && e.sha256);
 
     for (const est of disponibles) {
-      const modResp = await fetch(est.modelo_url, { cache: 'no-store' });
-      if (!modResp.ok) continue;
-      const buffer = await modResp.arrayBuffer();
+      let buffer = null;
+
+      if (!desdeCacheLocal) {
+        const modResp = await fetch(est.modelo_url, { cache: 'no-store' });
+        if (modResp.ok) {
+          buffer = await modResp.arrayBuffer();
+        }
+      }
+
+      if (!buffer) {
+        const cachedModel = await cachePaquete.match(est.modelo_url);
+        if (!cachedModel) continue;
+        buffer = await cachedModel.arrayBuffer();
+      }
+
       const hashCalculado = await calcularSha256Hex(buffer);
 
       // Verificación criptográfica SHA-256 (Ley 21.459 Art. 4 / TC-OFF-03)
@@ -65,9 +92,11 @@ async function precargarPaqueteOffline(clientPort) {
         throw new Error(`Integridad SHA-256 comprometida en ${est.id_estacion}`);
       }
 
-      await cachePaquete.put(est.modelo_url, new Response(buffer, {
-        headers: { 'Content-Type': 'model/gltf-binary' }
-      }));
+      if (!desdeCacheLocal) {
+        await cachePaquete.put(est.modelo_url, new Response(buffer, {
+          headers: { 'Content-Type': 'model/gltf-binary' }
+        }));
+      }
       descargados++;
     }
 
@@ -116,7 +145,7 @@ self.addEventListener('fetch', (event) => {
   // Archivos estáticos y modelos .glb: Cache-First para respuesta <= 3s en modo avión
   if (url.pathname === '/' || url.pathname.startsWith('/static/')) {
     event.respondWith(
-      caches.match(event.request).then((cached) => {
+      caches.match(event.request, { ignoreSearch: true }).then((cached) => {
         if (cached) return cached;
         return fetch(event.request).then(async (resp) => {
           if (resp.ok) {
