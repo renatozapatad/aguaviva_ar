@@ -1,5 +1,5 @@
-const CACHE_SHELL = 'aguaviva-shell-v1.0.1';
-const CACHE_PAQUETE = 'aguaviva-paquete-ar-v1.0.1';
+const CACHE_SHELL = 'aguaviva-shell-v1.0.2';
+const CACHE_PAQUETE = 'aguaviva-paquete-ar-v1.0.2';
 const LIMITE_PAQUETE_BYTES = 31457280; // 30 MB estrictos (RNF-01)
 
 const CORE_ASSETS = [

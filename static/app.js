@@ -120,7 +120,8 @@ async function actualizarContadorOutbox() {
 async function registrarServiceWorker() {
   if ('serviceWorker' in navigator) {
     try {
-      await navigator.serviceWorker.register('/static/sw.js');
+      await navigator.serviceWorker.register('/sw.js', { scope: '/' });
+      await navigator.serviceWorker.ready;
     } catch (err) {
       console.warn('SW no disponible en este contexto:', err);
     }
