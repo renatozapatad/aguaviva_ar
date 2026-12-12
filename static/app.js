@@ -314,13 +314,19 @@ async function abrirEstacionAR(idEstacion) {
   document.getElementById('ar-creature-icon').textContent = est.icono || '🦦';
 
   const mv = document.getElementById('ar-model-viewer');
+  const fallbackBox = document.querySelector('.ar-fallback-3d');
+
   if (est.modelo_disponible && est.modelo_url) {
     mv.setAttribute('src', est.modelo_url);
     mv.classList.remove('hidden');
+    mv.style.width = '100%';
+    mv.style.height = '280px';
+  if (fallbackBox) fallbackBox.classList.add('hidden');
   } else {
-    mv.removeAttribute('src');
-    mv.classList.add('hidden');
-  }
+  mv.removeAttribute('src');
+  mv.classList.add('hidden');
+  if (fallbackBox) fallbackBox.classList.remove('hidden');
+}
 
   // Cámara WebAR exclusivamente en memoria volátil (0 bytes grabados/enviados - RNF-02)
   const videoEl = document.getElementById('ar-camera-video');
